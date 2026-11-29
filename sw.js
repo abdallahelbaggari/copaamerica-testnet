@@ -1,8 +1,8 @@
 // CopaAmerica service worker: offline app shell + last-known API data when offline.
 // API responses are network-first; a cached copy is only used when the network fails,
 // and the page flags it as delayed using the response's own fetchedAt time.
-const VERSION = 'ca-testnet-v1.0.0';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
+const VERSION = 'ca-testnet-v1.0.1';
+const SHELL = ['/', '/index.html', '/brand-splash.js?v=1', '/offline.js?v=1', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
