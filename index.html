@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{
   --bg:#F4F8F4; --bg2:#FFFFFF; --surface:#FFFFFF; --surface2:#EDF5EE; --surface3:#E0EBE2;
@@ -850,6 +850,21 @@ function crest(src, name, cls = "crest") {
 }
 const memo = /* @__PURE__ */ new Map();
 let PROVIDER = null;
+/* speed: last answers kept on the phone, so the next open shows them at once */
+const FX_KEY = "fx.memo.v1";
+(function fxLoad() { try { const o = JSON.parse(localStorage.getItem(FX_KEY) || "{}"), now = Date.now(); for (const k in o) if (o[k] && now - o[k].t < 6 * 3600e3) memo.set(k, o[k]); } catch (e) {} })();
+let fxT = 0;
+function fxTouch(path) {
+  const v = memo.get(path); if (v) { memo.delete(path); memo.set(path, v); }
+  clearTimeout(fxT);
+  fxT = setTimeout(function () {
+    try {
+      const keys = [...memo.keys()].slice(-16).reverse(), o = {}; let size = 0;
+      for (const k of keys) { const str = JSON.stringify(memo.get(k)); if (size + str.length > 1500000) break; size += str.length; o[k] = memo.get(k); }
+      localStorage.setItem(FX_KEY, JSON.stringify(o));
+    } catch (e) {}
+  }, 800);
+}
 async function api(path) {
   var _a, _b;
   const res = await fetch("/api/" + path, { headers: { Accept: "application/json" } });
@@ -861,6 +876,7 @@ async function api(path) {
   }
   if (!body.ok) throw Object.assign(new Error(((_a = body.error) == null ? void 0 : _a.message) || "Request failed"), { code: ((_b = body.error) == null ? void 0 : _b.code) || "ERROR" });
   memo.set(path, { t: Date.now(), body });
+  fxTouch(path);
   return body;
 }
 async function load(path, paint, onError) {
@@ -2483,11 +2499,9 @@ function route(refresh = false) {
 }
 window.addEventListener("hashchange", () => route());
 (async function boot() {
-  try {
-    PROVIDER = (await api("status")).data;
-  } catch (e) {
-    PROVIDER = null;
-  }
+  const fxS = memo.get("status");
+  if (fxS && fxS.body && fxS.body.data) { PROVIDER = fxS.body.data; api("status").then((b) => { PROVIDER = b.data; }).catch(() => {}); }
+  else { var fxCompP = typeof loadCompInfo === "function" ? loadCompInfo() : null; try { PROVIDER = (await api("status")).data; } catch (e) { PROVIDER = null; } }
   if (PROVIDER && !PROVIDER.configured) PROVIDER = null;
   {
     const t = document.createElement("div");
